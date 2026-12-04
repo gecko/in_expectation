@@ -40,8 +40,8 @@ function Ridge({ steps }: { steps: TimelineStep[] }) {
           }).join(' ')
           return <g key={step.step}>
             <text x="0" y={y + 3} className="ridge-label">{step.step}</text>
-            <line x1="70" x2="690" y1={y} y2={y} stroke="#dbe4e6" />
-            <polyline points={points} fill="none" stroke="#147d78" strokeWidth="2" />
+            <line x1="70" x2="690" y1={y} y2={y} className="ridge-grid" />
+            <polyline points={points} fill="none" className="ridge-curve" strokeWidth="2" />
             <line data-testid="ridge-mean" x1={xFor(step.mean)} x2={xFor(step.mean)}
               y1={y - 35} y2={y} className="ridge-marker-mean" />
             <line data-testid="ridge-median" x1={xFor(step.median)} x2={xFor(step.median)}
@@ -95,11 +95,11 @@ export function Results({ result, nodes }: { result: Simulation; nodes: CalcNode
     <div className="histogram">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 12, bottom: 8, left: 0 }}>
-          <CartesianGrid stroke="#e9efef" vertical={false} />
-          <XAxis dataKey="value" minTickGap={35} tick={{ fontSize: 11 }} />
-          <YAxis tick={{ fontSize: 11 }} width={55} />
-          <Tooltip />
-          <Bar dataKey="count" fill="#16847e" isAnimationActive={false} />
+          <CartesianGrid stroke="var(--chart-grid-color)" vertical={false} />
+          <XAxis dataKey="value" minTickGap={35} tick={{ fontSize: 11, fill: 'var(--chart-axis-color)' }} />
+          <YAxis tick={{ fontSize: 11, fill: 'var(--chart-axis-color)' }} width={55} />
+          <Tooltip contentStyle={{ background: 'var(--chart-tooltip-bg)', color: 'var(--chart-axis-color)' }} />
+          <Bar dataKey="count" fill="var(--chart-bar-color)" isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>

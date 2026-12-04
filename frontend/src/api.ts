@@ -15,6 +15,10 @@ export type Result = {
 }
 export type Simulation = { seed: number; samples: number; outputs: Record<string, Result> }
 
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'An unexpected error occurred'
+}
+
 export async function api<T>(url: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(url, {
     ...options,

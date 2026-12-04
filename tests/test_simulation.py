@@ -8,6 +8,73 @@ def node(id, type, data=None, inputs=None):
     return {"id": id, "type": type, "data": data or {}, "inputs": inputs or {}}
 
 
+@pytest.mark.parametrize(("kind", "expected"), [("add", 10), ("multiply", 24)])
+def test_configurable_inputs_evaluate_all_operands(kind, expected):
+    graph = {"nodes": [
+        *[node(str(i), "constant", {"value": i}) for i in range(1, 5)],
+        node("operation", kind, {"inputCount": 4}, dict(zip("abcd", map(str, range(1, 5))))),
+        node("out", "output", inputs={"value": "operation"}),
+    ]}
+    assert np.all(simulate(graph, 5, 42)["out"] == expected)
+
+
+@pytest.mark.parametrize("count", [1, 11, 2.5, True, "3"])
+def test_configurable_inputs_reject_invalid_count(count):
+    graph = {"nodes": [
+        node("operation", "add", {"inputCount": count}),
+        node("out", "output", inputs={"value": "operation"}),
+    ]}
+    with pytest.raises(SimulationError, match="Input count must be an integer from 2 to 10"):
+        simulate(graph, 1)
+
+
+@pytest.mark.parametrize(("kind", "inputs", "expected"), [
+    ("add", {}, 0),
+    ("multiply", {}, 1),
+    ("add", {"a": "two", "c": "three"}, 5),
+    ("multiply", {"a": "two", "c": "three"}, 6),
+    ("add", {"b": "three"}, 3),
+    ("multiply", {"b": "three"}, 3),
+])
+def test_unconnected_add_and_multiply_inputs_use_identity(kind, inputs, expected):
+    graph = {"nodes": [
+        node("two", "constant", {"value": 2}),
+        node("three", "constant", {"value": 3}),
+        node("operation", kind, {"inputCount": 3}, inputs),
+        node("out", "output", inputs={"value": "operation"}),
+    ]}
+    assert np.all(simulate(graph, 5, 42)["out"] == expected)
+
+
+def test_other_operators_still_require_their_inputs():
+    graph = {"nodes": [
+        node("operation", "subtract"),
+        node("out", "output", inputs={"value": "operation"}),
+    ]}
+    with pytest.raises(SimulationError, match="Missing input: a"):
+        simulate(graph, 1)
+
+
+def test_connected_missing_node_is_still_an_error():
+    graph = {"nodes": [
+        node("operation", "add", inputs={"b": "missing"}),
+        node("out", "output", inputs={"value": "operation"}),
+    ]}
+    with pytest.raises(SimulationError, match="Missing node"):
+        simulate(graph, 1)
+
+
+def test_ten_inputs_preserve_shared_random_draws():
+    graph = {"nodes": [
+        node("random", "normal", {"mean": 3, "std": 2}),
+        node("operation", "add", {"inputCount": 10}, {chr(97 + i): "random" for i in range(10)}),
+        node("out", "output", inputs={"value": "operation"}),
+        node("random_out", "output", inputs={"value": "random"}),
+    ]}
+    values = simulate(graph, 1000, 42)
+    assert np.allclose(values["out"], 10 * values["random_out"])
+
+
 def test_shared_draw_is_identical_at_both_inputs_and_seed_is_reproducible():
     graph = {"nodes": [
         node("random", "normal", {"mean": 3, "std": 2}),

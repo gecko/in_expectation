@@ -7,10 +7,13 @@ export type Kind =
   | 'output' | 'state' | 'loop' | 'loop_value' | 'iteration' | 'comment' | 'frame'
 
 export type StateDefinition = { name: string; output: string }
+export const nodeColors = ['teal', 'blue', 'purple', 'rose', 'orange', 'yellow'] as const
+export type NodeColor = typeof nodeColors[number]
 export type CalcData = {
   kind: Kind
   label: string
   params: Record<string, unknown>
+  color?: NodeColor
   body?: ProjectGraph
   states?: StateDefinition[]
   readOnly?: boolean
@@ -41,10 +44,19 @@ export function isAnnotationKind(kind: Kind): boolean {
   return kind === 'comment' || kind === 'frame'
 }
 
+export function validInputCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 2 && value <= 10
+}
+
 export function ports(node: CalcNode): string[] {
   const kind = node.data.kind
   if (isAnnotationKind(kind)) return []
-  if (['add', 'subtract', 'multiply', 'divide', 'power', 'lt', 'lte', 'gt', 'gte', 'eq', 'and', 'or'].includes(kind)) return ['a', 'b']
+  if (kind === 'add' || kind === 'multiply') {
+    const count = node.data.params.inputCount === undefined ? 2 : node.data.params.inputCount
+    if (!validInputCount(count)) throw new Error(`Invalid input count on ${node.data.label}: expected an integer from 2 to 10`)
+    return Array.from({ length: count }, (_, index) => String.fromCharCode(97 + index))
+  }
+  if (['subtract', 'divide', 'power', 'lt', 'lte', 'gt', 'gte', 'eq', 'and', 'or'].includes(kind)) return ['a', 'b']
   if (kind === 'if') return ['condition', 'then', 'else']
   if (kind === 'not' || kind === 'output') return ['value']
   if (kind === 'loop') return (node.data.states ?? []).map((s) => s.name)
@@ -95,6 +107,55 @@ export function exampleGraph(): ProjectGraph {
     { id: crypto.randomUUID(), source: scale.id, target: multiply.id, targetHandle: 'b' },
     { id: crypto.randomUUID(), source: multiply.id, target: output.id, targetHandle: 'value' },
   ] }
+}
+
+export function copySelectedGraph(graph: ProjectGraph): ProjectGraph {
+  const nodes = graph.nodes.filter((node) => node.selected)
+  const ids = new Set(nodes.map((node) => node.id))
+  return structuredClone({
+    nodes,
+    edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)),
+  })
+}
+
+export function duplicateGraph(graph: ProjectGraph, offset = 0): ProjectGraph {
+  function clone(source: ProjectGraph, positionOffset: number, selectNodes: boolean): {
+    graph: ProjectGraph; ids: Map<string, string>
+  } {
+    const ids = new Map(source.nodes.map((node) => [node.id, crypto.randomUUID()]))
+    const nodes = source.nodes.map((original) => {
+      const node = structuredClone(original)
+      const id = ids.get(node.id)
+      if (!id) throw new Error(`Missing copied node: ${node.id}`)
+      node.id = id
+      node.selected = selectNodes
+      node.dragging = false
+      node.position = { x: node.position.x + positionOffset, y: node.position.y + positionOffset }
+      if (node.data.kind === 'loop' && node.data.body) {
+        const body = clone(node.data.body, 0, false)
+        node.data.body = body.graph
+        if (node.data.states) {
+          node.data.states = node.data.states.map((state) => {
+            let output = body.ids.get(state.output)
+            if (!output) {
+              output = crypto.randomUUID()
+              body.ids.set(state.output, output)
+            }
+            return { ...state, output }
+          })
+        }
+      }
+      return node
+    })
+    const edges = source.edges.map((edge) => {
+      const sourceId = ids.get(edge.source)
+      const targetId = ids.get(edge.target)
+      if (!sourceId || !targetId) throw new Error(`Invalid copied connection: ${edge.id}`)
+      return { ...structuredClone(edge), id: crypto.randomUUID(), source: sourceId, target: targetId, selected: false }
+    })
+    return { graph: { nodes, edges }, ids }
+  }
+  return clone(graph, offset, true).graph
 }
 
 export function compileGraph(graph: ProjectGraph): { nodes: unknown[] } {

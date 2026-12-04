@@ -1,13 +1,31 @@
 # In Expectation
 
 A visual Monte Carlo workspace for exploring calculations under uncertainty.
+Connect constants, probability distributions, operations and time loops to
+build a model, then simulate possible outcomes and explore their distributions.
+Save, share, import and export workflows, with light and dark themes available.
+
+![Light-themed workflow editor showing a compound growth model](docs/screenshots/editor-light.png)
+
+| A time loop's step graph in dark mode | Simulated outcomes and their distribution over time |
+| --- | --- |
+| ![Dark-themed editor showing the calculations inside a time loop](docs/screenshots/step-graph-dark.png) | ![Simulation results with a histogram and distributions over ten steps](docs/screenshots/simulation-results.png) |
+
+## Architecture
+
 React, TypeScript, Vite, React Flow and shadcn/ui provide the editor; a single
 Python service runs simulations and stores users and workflows in SQLite.
 
 The backend separates HTTP/authentication (`backend/main.py`), persistence
 models and repositories (`backend/database.py`, `backend/repositories.py`),
-and the calculation engine (`backend/simulation.py`). The frontend keeps graph
-compilation, API access, node rendering and result visualization separate.
+and the calculation engine (`backend/simulation.py`). In the frontend,
+`Workspace.tsx` coordinates the current workflow; `useGraphEditor.ts` owns
+the editable graph and the workflow revision, `useSimulation.ts` manages simulation
+requests and results, and `useWorkflowLibrary.ts` manages the workflow list
+and file import/export. Graph compilation, API access, node rendering and
+result visualization remain separate. The revision also tracks changes to
+workflow name and sharing. Save and simulation requests use it to avoid
+treating a changed workflow as the snapshot they started with.
 
 ## Run with Docker Compose
 
@@ -314,15 +332,29 @@ versioned, human-readable JSON file containing the workflow name and graph.
 it never overwrites an existing workflow. Shared access is not carried over by
 the file, so an imported workflow starts private.
 
+Use the moon/sun button in the header to switch between light and dark themes.
+The choice is saved in this browser, independently of individual workflows.
+The navigation and workflow actions remain visible while scrolling through results.
+
 1. Add nodes from the palette, configure a selected node on the right, and
-   connect output handles to named input handles. Hold Shift and drag a box to
-   select multiple nodes; drag the selection to move it, or press Delete to
-   remove the selection. **Undo delete** restores the last deleted nodes and
+   connect output handles to named input handles. Hold Shift and click nodes or
+   drag a box to select multiple nodes; drag the selection to move it, or press Delete to
+   remove the selection. **Undo one single delete** restores the last deleted nodes and
    connections, including a time loop's step graph, until another edit or
    navigation to a different graph. Each input accepts one connection.
+   Use **Copy nodes** and **Paste nodes** (or Ctrl+C/Ctrl+V, Cmd on macOS) to
+   duplicate selected nodes and connections between them, including time-loop
+   contents. Connections to unselected nodes are not copied. The in-app
+   clipboard also works across graphs and workflows until signing out or
+   reloading; paste is disabled in read-only workflows.
+   The inspector's color swatches give individual nodes a visual color; colors
+   are saved with the workflow and do not affect calculations.
+   Add and Multiply can be configured with 2–10 inputs in the inspector.
+   Unconnected inputs count as 0 for Add and 1 for Multiply, including when all
+   inputs are unconnected. Reducing the count asks before removing connections.
 2. Connect one or more **Output** nodes to the values to inspect. Name them in
    the inspector. Click **Save** to store the graph; enable **Shared** to let
-   other signed-in users view and run it. Use **Make a copy** to save an
+   other signed-in users view and run it. Use **Make a workflow copy** to save an
    independent private copy of your own or a shared workflow.
 3. Choose the sample count (default 1,000; up to 1,000,000), histogram bin
    count and optional seed, then select **Run simulation**. Choose an output in the result panel.
@@ -384,7 +416,8 @@ and the else value otherwise.
 ### Time loops
 
 A **Time loop** repeats its step graph a fixed number of times. Connect an
-initial value to every named state input. Select **Open step graph** to edit the
+initial value to every named state input. Double-click the time loop or select
+**Open step graph** to edit the
 body: each **Loop state** reads its value at the start of the step, and its
 corresponding **Next value** output defines the value for the next step.
 Updates are simultaneous. The button tooltips explain that the step graph runs
@@ -392,6 +425,10 @@ once per time step and that a state carries a value across loop steps.
 **Add state** creates an additional state and its matching body nodes. Use
 **Loop state result** to expose additional final states; the loop node itself
 exposes the state selected as its default output.
+Rename a state in the loop's inspector. Its initial-value connection and default
+output selection follow the new name, but matching **Loop state** nodes inside
+the step graph and **Loop state result** nodes must be renamed manually.
+Names must be nonempty and unique within the loop.
 Return to the parent graph to connect the result to an **Output** node.
 
 The **Iteration number** node is available in the step graph and returns `1`

@@ -106,12 +106,24 @@ class Graph:
                         result[condition] = arg("then", yes_mask)[yes_mask]
                     if no_mask.any():
                         result[~condition] = arg("else", no_mask)[no_mask]
-                elif kind in {"add", "subtract", "multiply", "divide", "power",
+                elif kind in {"add", "multiply"}:
+                    input_count = data.get("inputCount", 2)
+                    if type(input_count) is not int or not 2 <= input_count <= 10:
+                        raise SimulationError(node_id, "Input count must be an integer from 2 to 10")
+                    operation = np.add if kind == "add" else np.multiply
+                    connected = [chr(ord("a") + index) for index in range(input_count)
+                                 if chr(ord("a") + index) in inputs]
+                    if connected:
+                        result = arg(connected[0])[needed]
+                        for name in connected[1:]:
+                            result = operation(result, arg(name)[needed])
+                    else:
+                        result = np.full(n, 0.0 if kind == "add" else 1.0)
+                elif kind in {"subtract", "divide", "power",
                               "lt", "lte", "gt", "gte", "eq", "and", "or"}:
                     a, b = arg("a")[needed], arg("b")[needed]
                     operations = {
-                        "add": np.add, "subtract": np.subtract, "multiply": np.multiply,
-                        "divide": np.divide, "power": np.power, "lt": np.less,
+                        "subtract": np.subtract, "divide": np.divide, "power": np.power, "lt": np.less,
                         "lte": np.less_equal, "gt": np.greater, "gte": np.greater_equal,
                         "eq": np.equal, "and": np.logical_and, "or": np.logical_or,
                     }

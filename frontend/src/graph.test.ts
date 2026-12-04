@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compileGraph, createNode, exampleGraph, ports } from './graph'
+import { compileGraph, copySelectedGraph, createNode, duplicateGraph, exampleGraph, ports } from './graph'
 import { NodeGlyph } from './NodeGlyph'
 
 describe('workflow compilation', () => {
@@ -9,6 +9,65 @@ describe('workflow compilation', () => {
     const multiply = compiled.nodes.find((node) => node.type === 'multiply')
     expect(multiply?.inputs.a).toBe(graph.nodes[0].id)
     expect(multiply?.inputs.b).toBe(graph.nodes[1].id)
+  })
+
+  it('copies selected nodes and internal connections with independent ids', () => {
+    const graph = exampleGraph()
+    graph.nodes[0].selected = true
+    graph.nodes[2].selected = true
+    const selection = copySelectedGraph(graph)
+    expect(selection.nodes).toHaveLength(2)
+    expect(selection.edges).toHaveLength(1)
+    const copy = duplicateGraph(selection, 40)
+    expect(copy.nodes.map((node) => node.id)).not.toContain(graph.nodes[0].id)
+    expect(copy.nodes[0].position.x).toBe(graph.nodes[0].position.x + 40)
+    expect(copy.edges[0]).toMatchObject({ source: copy.nodes[0].id, target: copy.nodes[1].id, targetHandle: 'a' })
+    expect(copy.edges[0].id).not.toBe(selection.edges[0].id)
+    copy.nodes[0].data.label = 'Changed'
+    expect(graph.nodes[0].data.label).toBe('Uncertain input')
+  })
+
+  it('copies time-loop bodies and remaps their state output references', () => {
+    const loop = createNode('loop')
+    const nested = createNode('loop')
+    loop.data.body?.nodes.push(nested)
+    const copy = duplicateGraph({ nodes: [loop], edges: [] }).nodes[0]
+    expect(copy.id).not.toBe(loop.id)
+    expect(copy.data.body?.nodes.map((node) => node.id)).not.toContain(loop.data.states?.[0].output)
+    expect(copy.data.body?.nodes.some((node) => node.id === copy.data.states?.[0].output)).toBe(true)
+    const body = copy.data.body
+    expect(body?.edges[0].source).toBe(body?.nodes[0].id)
+    expect(body?.edges[0].target).toBe(body?.nodes[1].id)
+    const nestedCopy = body?.nodes[2]
+    expect(nestedCopy?.id).not.toBe(nested.id)
+    expect(nestedCopy?.data.states?.[0].output).not.toBe(nested.data.states?.[0].output)
+    expect(nestedCopy?.data.body?.nodes.some((node) => node.id === nestedCopy.data.states?.[0].output)).toBe(true)
+    expect(duplicateGraph({ nodes: [loop], edges: [] }).nodes[0].id).not.toBe(copy.id)
+    expect(() => compileGraph({ nodes: [copy], edges: [] })).not.toThrow()
+  })
+
+  it('copies an incomplete loop without linking its missing state output to the original', () => {
+    const loop = createNode('loop')
+    loop.data.body = { nodes: [], edges: [] }
+    const copy = duplicateGraph({ nodes: [loop], edges: [] }).nodes[0]
+    expect(copy.data.states?.[0].output).not.toBe(loop.data.states?.[0].output)
+    expect(copy.data.body?.nodes).toHaveLength(0)
+  })
+
+  it('preserves legacy ports and compiles configurable inputs', () => {
+    const add = createNode('add')
+    expect(ports(add)).toEqual(['a', 'b'])
+    add.data.params.inputCount = 10
+    expect(ports(add)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'])
+    const input = createNode('constant')
+    const compiled = compileGraph({ nodes: [input, add], edges: [
+      { id: 'edge', source: input.id, target: add.id, targetHandle: 'j' },
+    ] }) as { nodes: { id: string; data: { inputCount?: number }; inputs: Record<string, string> }[] }
+    expect(compiled.nodes.find((node) => node.id === add.id)).toMatchObject({
+      data: { inputCount: 10 }, inputs: { j: input.id },
+    })
+    add.data.params.inputCount = 11
+    expect(() => ports(add)).toThrow('Invalid input count')
   })
 
   it('compiles a loop body with its state definitions', () => {

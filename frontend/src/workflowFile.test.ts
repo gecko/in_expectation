@@ -22,6 +22,13 @@ describe('workflow file format', () => {
     expect(parseWorkflowFile(serializeWorkflowFile(workflow))).toEqual(workflow)
   })
 
+  it('preserves node colors in exported workflows', () => {
+    const graph = exampleGraph()
+    graph.nodes[0].data.color = 'purple'
+    const workflow = { name: 'Colored model', graph }
+    expect(parseWorkflowFile(serializeWorkflowFile(workflow)).graph.nodes[0].data.color).toBe('purple')
+  })
+
   it('rejects invalid JSON, unsupported versions, and malformed graphs', () => {
     expect(() => parseWorkflowFile('{')).toThrow('not valid JSON')
     expect(() => parseWorkflowFile(JSON.stringify({

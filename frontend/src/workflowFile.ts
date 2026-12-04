@@ -1,4 +1,4 @@
-import { labels, type CalcNode, type Kind, type ProjectGraph, type StateDefinition } from './graph'
+import { labels, validInputCount, type CalcNode, type Kind, type ProjectGraph, type StateDefinition } from './graph'
 
 const workflowFileFormat = 'in-expectation/workflow'
 const workflowFileVersion = 1
@@ -21,6 +21,8 @@ function isCalcNode(value: unknown, depth: number): value is CalcNode {
   if (!isRecord(value) || typeof value.id !== 'string' || value.type !== 'calc' || !isRecord(value.position)) return false
   if (!Number.isFinite(value.position.x) || !Number.isFinite(value.position.y) || !isRecord(value.data)) return false
   if (!isKind(value.data.kind) || typeof value.data.label !== 'string' || !isRecord(value.data.params)) return false
+  if ((value.data.kind === 'add' || value.data.kind === 'multiply')
+    && value.data.params.inputCount !== undefined && !validInputCount(value.data.params.inputCount)) return false
   if (value.data.kind !== 'loop') return true
 
   const body = value.data.body

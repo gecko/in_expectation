@@ -1,0 +1,12 @@
+.venv
+frontend/node_modules
+frontend/dist
+data
+docker-data
+__pycache__
+.pytest_cache
+*.pyc
+.git
+.env
+frontend/playwright-report
+frontend/test-results

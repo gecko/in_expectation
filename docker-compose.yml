@@ -1,0 +1,28 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_PATH: /app/data/app.db
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      TZ: Europe/Berlin
+    volumes:
+      - ./docker-data:/app/data
+    networks:
+      default:
+        aliases:
+          - in-expectation-api
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+

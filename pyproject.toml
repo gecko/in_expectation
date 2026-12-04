@@ -1,0 +1,22 @@
+[tool.poetry]
+name = "in-expectation"
+version = "0.1.0"
+description = "Visual Monte Carlo workflows"
+authors = []
+package-mode = false
+
+[tool.poetry.dependencies]
+python = ">=3.12,<4.0"
+fastapi = "^0.115"
+uvicorn = {version = "^0.34", extras = ["standard"]}
+numpy = "^2.2"
+sqlalchemy = "^2.0"
+argon2-cffi = "^23.1"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+httpx = "^0.28"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

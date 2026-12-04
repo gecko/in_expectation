@@ -1,0 +1,35 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_PATH: /app/data/app.db
+      COOKIE_SECURE: "true"
+      TZ: Europe/Berlin
+    volumes:
+      - /home/gecko/estimate_db:/app/data
+    networks:
+      default:
+        aliases:
+          - in-expectation-api
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      default:
+      caddy_net:
+        aliases:
+          - in-expectation
+
+networks:
+  caddy_net:
+    external: true
+    name: "${CADDY_NETWORK:-caddy_net}"
